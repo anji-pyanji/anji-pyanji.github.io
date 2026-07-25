@@ -94,6 +94,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    host.dataset.dragging = "false";
+    host.dataset.interacted = "false";
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x030814);
@@ -118,7 +120,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     Object.assign(renderer.domElement.style, {
       display: "block",
       height: "100%",
-      touchAction: "pan-y",
+      touchAction: "pan-y pinch-zoom",
       width: "100%",
     });
     host.appendChild(renderer.domElement);
@@ -371,10 +373,36 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const pointerTarget = new THREE.Vector2();
     const pointerCurrent = new THREE.Vector2();
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const hero = host.closest<HTMLElement>(".hero");
+    const stateLabel = host.querySelector<HTMLElement>("[data-scene-state]");
+    const resetButton = host.querySelector<HTMLButtonElement>("[data-scene-reset]");
+    const portalStart = new THREE.Color(0x12345b);
+    const portalEnd = new THREE.Color(0x78d9ff);
+    const mobiusStart = new THREE.Color(0x197cf0);
+    const mobiusEnd = new THREE.Color(0x5ce1ff);
+    const coreStart = new THREE.Color(0x68cfff);
+    const coreEnd = new THREE.Color(0xd9f8ff);
+    const cameraLookAt = new THREE.Vector3();
+
     let prefersReducedMotion = motionQuery.matches;
     let animationFrame = 0;
     let elapsed = 0;
+    let ambientAngle = 0;
     let lastFrameTime = performance.now();
+    let isSceneVisible = true;
+    let isDragging = false;
+    let activePointerId: number | null = null;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let lastPointerTime = 0;
+    let orbitYaw = 0;
+    let orbitPitch = 0;
+    let yawVelocity = 0;
+    let pitchVelocity = 0;
+    let scrollTarget = 0;
+    let scrollCurrent = 0;
+    let lastInteractionTime = -Infinity;
+    let lastStage = "";
 
     const resize = () => {
       const width = host.clientWidth;
@@ -388,65 +416,191 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       camera.updateProjectionMatrix();
     };
 
+    const syncScroll = () => {
+      if (!hero) return;
+      const heroTop = window.scrollY + hero.getBoundingClientRect().top;
+      const travel = Math.max(window.innerHeight * 0.58, 1);
+      scrollTarget = THREE.MathUtils.clamp(
+        (window.scrollY - heroTop) / travel,
+        0,
+        1,
+      );
+    };
+
+    const handleScroll = () => {
+      syncScroll();
+      requestDraw();
+    };
+
+    const updateMaterialState = (progress: number) => {
+      portalMaterial.color.lerpColors(portalStart, portalEnd, progress);
+      portalMaterial.metalness = THREE.MathUtils.lerp(0.72, 0.18, progress);
+      portalMaterial.roughness = THREE.MathUtils.lerp(0.26, 0.11, progress);
+      mobiusMaterial.color.lerpColors(mobiusStart, mobiusEnd, progress);
+      mobiusMaterial.emissiveIntensity = THREE.MathUtils.lerp(0.2, 0.85, progress);
+      mobiusMaterial.metalness = THREE.MathUtils.lerp(0.78, 0.28, progress);
+      mobiusMaterial.roughness = THREE.MathUtils.lerp(0.16, 0.06, progress);
+      mobiusMaterial.transmission = THREE.MathUtils.lerp(0, 0.42, progress);
+      coreMaterial.color.lerpColors(coreStart, coreEnd, progress);
+      coreMaterial.transmission = THREE.MathUtils.lerp(0.38, 0.72, progress);
+      coreMaterial.emissiveIntensity = THREE.MathUtils.lerp(0.3, 1, progress);
+      cyanLight.intensity = THREE.MathUtils.lerp(24, 34, progress);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(1.08, 1.15, progress);
+
+      const stage = progress < 0.34 ? "FORM" : progress < 0.68 ? "STRUCTURE" : "ENERGY";
+      if (stage !== lastStage) {
+        lastStage = stage;
+        host.dataset.sceneStage = stage.toLowerCase();
+        if (stateLabel) stateLabel.textContent = stage;
+      }
+    };
+
     const updateScene = (delta: number) => {
-      if (prefersReducedMotion) {
-        pointerCurrent.set(0, 0);
-        sculpture.position.y = 0.08;
-        sculpture.rotation.set(-0.045, 0.42, 0.018);
-        mobius.rotation.z = -0.12;
-        orbit.rotation.z = 0.18;
-        core.rotation.set(0.14, 0.32, -0.08);
-        camera.position.set(0, 0.24, 5.35);
-      } else {
-        const easing = 1 - Math.exp(-delta * 6.5);
-        pointerCurrent.lerp(pointerTarget, easing);
+      const easing = prefersReducedMotion ? 1 : 1 - Math.exp(-delta * 8);
+      const scrollEasing = prefersReducedMotion ? 1 : 1 - Math.exp(-delta * 5.2);
+      pointerCurrent.lerp(pointerTarget, easing);
+      scrollCurrent = THREE.MathUtils.lerp(scrollCurrent, scrollTarget, scrollEasing);
 
-        sculpture.position.y = 0.08 + Math.sin(elapsed * 0.6) * 0.035;
-        sculpture.rotation.x = -0.045 - pointerCurrent.y * 0.11;
-        sculpture.rotation.y = 0.42 + elapsed * 0.095 + pointerCurrent.x * 0.27;
-        sculpture.rotation.z = 0.018 + pointerCurrent.x * 0.035;
-        mobius.rotation.z = -0.12 + Math.sin(elapsed * 0.43) * 0.035;
-        orbit.rotation.z = elapsed * 0.16;
-        core.rotation.x = elapsed * 0.11;
-        core.rotation.y = elapsed * 0.18;
-        coreWire.rotation.x = -elapsed * 0.08;
-        coreWire.rotation.y = elapsed * 0.13;
-        nodes.rotation.z = -elapsed * 0.12;
-        particles.rotation.y = elapsed * 0.012;
-
-        camera.position.x += (pointerCurrent.x * 0.16 - camera.position.x) * easing;
-        camera.position.y +=
-          (0.24 - pointerCurrent.y * 0.1 - camera.position.y) * easing;
+      if (!isDragging && !prefersReducedMotion) {
+        orbitYaw += yawVelocity * delta;
+        orbitPitch = THREE.MathUtils.clamp(orbitPitch + pitchVelocity * delta, -0.65, 0.55);
+        const damping = Math.exp(-5.5 * delta);
+        yawVelocity *= damping;
+        pitchVelocity *= damping;
+        if (Math.abs(yawVelocity) < 0.002) yawVelocity = 0;
+        if (Math.abs(pitchVelocity) < 0.002) pitchVelocity = 0;
       }
 
-      camera.lookAt(0, 0.04, 0);
+      const secondsSinceInput = (performance.now() - lastInteractionTime) / 1000;
+      const ambientStrength = prefersReducedMotion || isDragging
+        ? 0
+        : THREE.MathUtils.smoothstep(secondsSinceInput, 2.5, 4);
+      ambientAngle += delta * 0.035 * ambientStrength;
+      const idleFloat = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.6) * 0.028 * ambientStrength;
+
+      sculpture.position.x = -scrollCurrent * 0.22;
+      sculpture.position.y = 0.08 + idleFloat + scrollCurrent * 0.17;
+      sculpture.rotation.x = -0.045 + orbitPitch - pointerCurrent.y * 0.055 + scrollCurrent * 0.16;
+      sculpture.rotation.y = 0.42 + orbitYaw + ambientAngle + pointerCurrent.x * 0.075 + scrollCurrent * 1.08;
+      sculpture.rotation.z = 0.018 + pointerCurrent.x * 0.018 - scrollCurrent * 0.08;
+
+      portal.position.z = -0.58 - scrollCurrent * 0.42;
+      const expansion = 1 + scrollCurrent * 0.11;
+      mobius.scale.set(1.04 * expansion, 1.28 * expansion, 0.88 * expansion);
+      mobius.rotation.z = -0.12 + (prefersReducedMotion ? 0 : Math.sin(elapsed * 0.43) * 0.025);
+      core.position.z = scrollCurrent * 0.35;
+      orbit.scale.set(1 + scrollCurrent * 0.12, 1.2 * (1 + scrollCurrent * 0.12), 0.8 * (1 + scrollCurrent * 0.12));
+      orbit.rotation.z = (prefersReducedMotion ? 0.18 : elapsed * 0.1) + scrollCurrent * 0.75;
+      core.rotation.x = (prefersReducedMotion ? 0.14 : elapsed * 0.08) + scrollCurrent * 0.35;
+      core.rotation.y = (prefersReducedMotion ? 0.32 : elapsed * 0.13) + scrollCurrent * 0.5;
+      coreWire.rotation.x = prefersReducedMotion ? -0.08 : -elapsed * 0.06;
+      coreWire.rotation.y = prefersReducedMotion ? 0.13 : elapsed * 0.1;
+      nodes.rotation.z = prefersReducedMotion ? 0 : -elapsed * 0.08;
+      particles.rotation.y = prefersReducedMotion ? 0 : elapsed * 0.009;
+
+      camera.position.x += (pointerCurrent.x * 0.1 + scrollCurrent * 0.24 - camera.position.x) * easing;
+      camera.position.y += (0.24 - pointerCurrent.y * 0.07 + scrollCurrent * 0.08 - camera.position.y) * easing;
+      camera.position.z += (5.35 - scrollCurrent * 0.62 - camera.position.z) * easing;
+      cameraLookAt.set(-scrollCurrent * 0.12, 0.04 + scrollCurrent * 0.08, 0);
+      camera.lookAt(cameraLookAt);
+      host.dataset.orbitYaw = orbitYaw.toFixed(3);
+      host.dataset.orbitPitch = orbitPitch.toFixed(3);
+      host.dataset.scrollProgress = scrollCurrent.toFixed(3);
+      updateMaterialState(scrollCurrent);
     };
 
     const draw = (time: number) => {
       animationFrame = 0;
       if (document.hidden) return;
 
-      const delta = prefersReducedMotion
-        ? 0
-        : Math.min((time - lastFrameTime) / 1000, 0.05);
+      const delta = Math.min((time - lastFrameTime) / 1000, 0.05);
       lastFrameTime = time;
-      elapsed += delta;
+      if (!prefersReducedMotion) elapsed += delta;
       updateScene(delta);
       renderer.render(scene, camera);
 
-      if (!prefersReducedMotion) {
+      const inertiaActive = Math.abs(yawVelocity) > 0.002 || Math.abs(pitchVelocity) > 0.002;
+      const scrollSettling = Math.abs(scrollTarget - scrollCurrent) > 0.001;
+      if (!prefersReducedMotion || isDragging || inertiaActive || scrollSettling) {
         animationFrame = window.requestAnimationFrame(draw);
       }
     };
 
     const requestDraw = () => {
-      if (animationFrame === 0 && !document.hidden) {
+      if (animationFrame === 0 && !document.hidden && isSceneVisible) {
         animationFrame = window.requestAnimationFrame(draw);
       }
     };
 
+    const markInteraction = () => {
+      lastInteractionTime = performance.now();
+      host.dataset.interacted = "true";
+    };
+
+    const resetView = () => {
+      orbitYaw = 0;
+      orbitPitch = 0;
+      yawVelocity = 0;
+      pitchVelocity = 0;
+      pointerTarget.set(0, 0);
+      markInteraction();
+      requestDraw();
+    };
+
+    const finishDrag = (pointerId: number, releaseCapture = true) => {
+      if (!isDragging || activePointerId !== pointerId) return;
+      if (releaseCapture && host.hasPointerCapture(pointerId)) host.releasePointerCapture(pointerId);
+      isDragging = false;
+      activePointerId = null;
+      host.dataset.dragging = "false";
+      if (prefersReducedMotion) {
+        yawVelocity = 0;
+        pitchVelocity = 0;
+      }
+      requestDraw();
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+      if (event.target instanceof Element && event.target.closest("[data-scene-reset]")) return;
+      activePointerId = event.pointerId;
+      isDragging = true;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      lastPointerTime = event.timeStamp;
+      yawVelocity = 0;
+      pitchVelocity = 0;
+      pointerTarget.set(0, 0);
+      host.dataset.dragging = "true";
+      host.setPointerCapture(event.pointerId);
+      host.focus({ preventScroll: true });
+      markInteraction();
+      event.preventDefault();
+      requestDraw();
+    };
+
     const handlePointerMove = (event: PointerEvent) => {
-      if (prefersReducedMotion || !event.isPrimary) return;
+      if (!event.isPrimary) return;
+      if (isDragging && activePointerId === event.pointerId) {
+        const deltaX = event.clientX - lastPointerX;
+        const deltaY = event.clientY - lastPointerY;
+        const timeDelta = Math.max((event.timeStamp - lastPointerTime) / 1000, 0.008);
+        const yawDelta = deltaX * 0.0065;
+        const pitchDelta = deltaY * 0.0052;
+        orbitYaw += yawDelta;
+        orbitPitch = THREE.MathUtils.clamp(orbitPitch + pitchDelta, -0.65, 0.55);
+        yawVelocity = THREE.MathUtils.clamp(yawDelta / timeDelta, -3, 3);
+        pitchVelocity = THREE.MathUtils.clamp(pitchDelta / timeDelta, -2, 2);
+        lastPointerX = event.clientX;
+        lastPointerY = event.clientY;
+        lastPointerTime = event.timeStamp;
+        markInteraction();
+        event.preventDefault();
+        requestDraw();
+        return;
+      }
+
+      if (prefersReducedMotion) return;
       const bounds = host.getBoundingClientRect();
       if (bounds.width === 0 || bounds.height === 0) return;
 
@@ -464,8 +618,48 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       );
     };
 
+    const handlePointerUp = (event: PointerEvent) => finishDrag(event.pointerId);
+
+    const handlePointerCancel = (event: PointerEvent) => {
+      yawVelocity = 0;
+      pitchVelocity = 0;
+      finishDrag(event.pointerId);
+    };
+
+    const handleLostPointerCapture = (event: PointerEvent) => finishDrag(event.pointerId, false);
+
+    const handleWindowBlur = () => {
+      yawVelocity = 0;
+      pitchVelocity = 0;
+      if (activePointerId !== null) finishDrag(activePointerId, false);
+    };
+
     const handlePointerLeave = () => {
-      pointerTarget.set(0, 0);
+      if (!isDragging) pointerTarget.set(0, 0);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const step = event.shiftKey ? 0.28 : 0.14;
+      let handled = true;
+      switch (event.key) {
+        case "ArrowLeft": orbitYaw -= step; break;
+        case "ArrowRight": orbitYaw += step; break;
+        case "ArrowUp": orbitPitch = Math.max(-0.65, orbitPitch - step); break;
+        case "ArrowDown": orbitPitch = Math.min(0.55, orbitPitch + step); break;
+        case "Home":
+        case "r":
+        case "R": resetView(); break;
+        case "Escape":
+          yawVelocity = 0;
+          pitchVelocity = 0;
+          if (activePointerId !== null) finishDrag(activePointerId);
+          break;
+        default: handled = false;
+      }
+      if (!handled) return;
+      event.preventDefault();
+      markInteraction();
+      requestDraw();
     };
 
     const handleVisibilityChange = () => {
@@ -481,6 +675,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const handleMotionPreference = () => {
       prefersReducedMotion = motionQuery.matches;
       pointerTarget.set(0, 0);
+      yawVelocity = 0;
+      pitchVelocity = 0;
       window.cancelAnimationFrame(animationFrame);
       animationFrame = 0;
       lastFrameTime = performance.now();
@@ -489,23 +685,60 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
 
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      if (prefersReducedMotion) requestDraw();
+      syncScroll();
+      requestDraw();
     });
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        isSceneVisible = entry.isIntersecting;
+        if (!isSceneVisible) {
+          window.cancelAnimationFrame(animationFrame);
+          animationFrame = 0;
+        } else {
+          lastFrameTime = performance.now();
+          requestDraw();
+        }
+      },
+      { threshold: 0.01 },
+    );
     resizeObserver.observe(host);
-    host.addEventListener("pointermove", handlePointerMove, { passive: true });
+    visibilityObserver.observe(host);
+    host.addEventListener("pointerdown", handlePointerDown);
+    host.addEventListener("pointermove", handlePointerMove, { passive: false });
+    host.addEventListener("pointerup", handlePointerUp);
+    host.addEventListener("pointercancel", handlePointerCancel);
+    host.addEventListener("lostpointercapture", handleLostPointerCapture);
     host.addEventListener("pointerleave", handlePointerLeave, { passive: true });
+    host.addEventListener("keydown", handleKeyDown);
+    resetButton?.addEventListener("click", resetView);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
+    window.addEventListener("blur", handleWindowBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     motionQuery.addEventListener("change", handleMotionPreference);
 
     resize();
+    syncScroll();
     updateScene(0);
     requestDraw();
 
     return () => {
       window.cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
+      visibilityObserver.disconnect();
+      host.removeEventListener("pointerdown", handlePointerDown);
       host.removeEventListener("pointermove", handlePointerMove);
+      host.removeEventListener("pointerup", handlePointerUp);
+      host.removeEventListener("pointercancel", handlePointerCancel);
+      host.removeEventListener("lostpointercapture", handleLostPointerCapture);
       host.removeEventListener("pointerleave", handlePointerLeave);
+      host.removeEventListener("keydown", handleKeyDown);
+      resetButton?.removeEventListener("click", resetView);
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
+      window.removeEventListener("blur", handleWindowBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionQuery.removeEventListener("change", handleMotionPreference);
 
@@ -535,9 +768,13 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
   return (
     <div
       ref={hostRef}
-      className={className}
-      role="img"
-      aria-label="Interactive blue-metal 3D sculpture within an architectural portal, representing Angelina Pyankova's visualization and product-design practice."
+      className={["artifact-scene", className].filter(Boolean).join(" ")}
+      role="region"
+      tabIndex={0}
+      aria-label="Interactive blue-metal 3D sculpture"
+      aria-roledescription="interactive 3D sculpture"
+      aria-describedby="artifact-scene-help"
+      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home R Escape"
       style={{
         background: "#030814",
         height: "100%",
@@ -546,7 +783,19 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         position: "relative",
         width: "100%",
       }}
-    />
+    >
+      <div className="artifact-hud" aria-hidden="true">
+        <span><i /> Live view</span>
+        <span data-scene-state>FORM</span>
+      </div>
+      <p className="sr-only" id="artifact-scene-help">
+        Drag or swipe to orbit the sculpture. Scroll the page to transform it.
+        When focused, use the arrow keys to rotate and Home or R to reset the view.
+      </p>
+      <button className="scene-reset" type="button" data-scene-reset>
+        Reset view
+      </button>
+    </div>
   );
 }
 
