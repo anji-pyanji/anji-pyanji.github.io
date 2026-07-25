@@ -56,7 +56,10 @@ test("desk-chair GLB is valid and copied into the production build", async () =>
 
 test("hero requests the hosted desk-chair asset", async () => {
   const sceneSource = await readFile(sceneSourceUrl, "utf8");
-  assert.match(sceneSource, /fetch\("\/models\/desk-chair\.glb"/);
+  assert.match(sceneSource, /NEXT_PUBLIC_BASE_PATH/);
+  assert.match(sceneSource, /deskChairModelUrl = `\$\{assetBasePath\}\/models\/desk-chair\.glb`/);
+  assert.match(sceneSource, /fetch\(deskChairModelUrl/);
+  assert.match(sceneSource, /parseAsync\([\s\S]*?deskChairModelBaseUrl/);
   assert.match(sceneSource, /setMeshoptDecoder\(MeshoptDecoder\)/);
   assert.doesNotMatch(sceneSource, /Downloads|Telegram Desktop|DeskChair\.glb|\\/);
 });

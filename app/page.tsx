@@ -1,6 +1,8 @@
 import { LazyArtifactScene } from "./components/LazyArtifactScene";
 import { WorkGrid } from "./components/WorkGrid";
 
+export const dynamic = "force-static";
+
 export default function Home() {
   return (
     <main className="portfolio-shell" id="top">

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="warm" cx="16%" cy="88%" r="82%">
+      <stop offset="0" stop-color="#ff765a"/>
+      <stop offset=".48" stop-color="#a94376" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#100b11" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cool" cx="92%" cy="4%" r="70%">
+      <stop offset="0" stop-color="#7fd9d3" stop-opacity=".92"/>
+      <stop offset=".55" stop-color="#5960b4" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#100b11" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="#100b11"/>
+  <rect width="64" height="64" rx="18" fill="url(#warm)"/>
+  <rect width="64" height="64" rx="18" fill="url(#cool)"/>
+  <text x="32" y="39" text-anchor="middle" fill="#fff8f0" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="-1">AP</text>
+</svg>

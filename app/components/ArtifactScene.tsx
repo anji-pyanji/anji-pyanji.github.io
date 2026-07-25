@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { getSceneScrollState, shouldRenderScene } from "./sceneScroll.mjs";
 
 export type ArtifactSceneProps = {
   className?: string;
@@ -164,7 +165,12 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     Object.assign(renderer.domElement.style, {
       display: "block",
       height: "100%",
+      left: "0",
+      position: "absolute",
       touchAction: "pan-y pinch-zoom",
+      top: "0",
+      transform: "translate3d(0, 0, 0)",
+      willChange: "transform",
       width: "100%",
     });
     host.appendChild(renderer.domElement);
@@ -422,16 +428,22 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
 
     let isDisposed = false;
     const modelAbortController = new AbortController();
+    const assetBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    const deskChairModelUrl = `${assetBasePath}/models/desk-chair.glb`;
+    const deskChairModelBaseUrl = `${assetBasePath}/models/`;
     const loadShowcaseModel = async () => {
       try {
-        const response = await fetch("/models/desk-chair.glb", {
+        const response = await fetch(deskChairModelUrl, {
           signal: modelAbortController.signal,
         });
         if (!response.ok) throw new Error(`Desk-chair request failed with ${response.status}`);
 
         const modelLoader = new GLTFLoader();
         modelLoader.setMeshoptDecoder(MeshoptDecoder);
-        const gltf = await modelLoader.parseAsync(await response.arrayBuffer(), "/models/");
+        const gltf = await modelLoader.parseAsync(
+          await response.arrayBuffer(),
+          deskChairModelBaseUrl,
+        );
         if (isDisposed) {
           disposeObjectResources(gltf.scene);
           return;
@@ -528,8 +540,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     let orbitPitch = 0;
     let yawVelocity = 0;
     let pitchVelocity = 0;
-    let scrollTarget = 0;
-    let scrollCurrent = 0;
+    let isCanvasFullyMasked = false;
     let lastInteractionTime = -Infinity;
     let lastStage = "";
 
@@ -548,12 +559,14 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const syncScroll = () => {
       if (!hero) return;
       const heroTop = window.scrollY + hero.getBoundingClientRect().top;
-      const travel = Math.max(window.innerHeight * 0.58, 1);
-      scrollTarget = THREE.MathUtils.clamp(
-        (window.scrollY - heroTop) / travel,
-        0,
-        1,
-      );
+      const state = getSceneScrollState(window.scrollY, heroTop, host.clientHeight);
+      isCanvasFullyMasked = state.fullyMasked;
+      renderer.domElement.style.transform = `translate3d(0, ${state.offset.toFixed(2)}px, 0)`;
+      renderer.domElement.style.visibility = state.fullyMasked ? "hidden" : "visible";
+      host.dataset.scrollOffset = state.offset.toFixed(2);
+      host.dataset.scrollProgress = state.progress.toFixed(3);
+      host.dataset.sceneMasked = String(state.fullyMasked);
+      host.dataset.renderState = state.fullyMasked ? "suspended" : "active";
     };
 
     const handleScroll = () => {
@@ -585,9 +598,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
 
     const updateScene = (delta: number) => {
       const easing = prefersReducedMotion ? 1 : 1 - Math.exp(-delta * 8);
-      const scrollEasing = prefersReducedMotion ? 1 : 1 - Math.exp(-delta * 5.2);
       pointerCurrent.lerp(pointerTarget, easing);
-      scrollCurrent = THREE.MathUtils.lerp(scrollCurrent, scrollTarget, scrollEasing);
 
       if (!isDragging && !prefersReducedMotion) {
         orbitYaw = normalizeOrbitYaw(orbitYaw + yawVelocity * delta);
@@ -606,37 +617,36 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         ? 0
         : THREE.MathUtils.smoothstep(secondsSinceInput, 2.5, 4);
       ambientAngle += delta * 0.035 * ambientStrength;
-      sculpture.position.x = -scrollCurrent * 0.12;
+      sculpture.position.x = 0;
       sculpture.position.y = 0.08;
       const passivePitch = Math.max(
         0,
-        -0.045 - pointerCurrent.y * 0.055 + scrollCurrent * 0.16,
+        -0.045 - pointerCurrent.y * 0.055,
       );
       const cameraOrbitPitch = clampOrbitPitch(orbitPitch + passivePitch);
       sculpture.rotation.x = 0;
-      sculpture.rotation.y = 0.42 + orbitYaw + ambientAngle + pointerCurrent.x * 0.075 + scrollCurrent * 1.08;
+      sculpture.rotation.y = 0.42 + orbitYaw + ambientAngle + pointerCurrent.x * 0.075;
       sculpture.rotation.z = 0;
 
-      portal.position.z = -0.58 - scrollCurrent * 0.42;
-      const expansion = 1 + scrollCurrent * 0.11;
-      mobius.scale.set(1.04 * expansion, 1.28 * expansion, 0.88 * expansion);
+      portal.position.z = -0.58;
+      mobius.scale.set(1.04, 1.28, 0.88);
       mobius.rotation.z = -0.12 + (prefersReducedMotion ? 0 : Math.sin(elapsed * 0.43) * 0.025);
-      core.position.z = scrollCurrent * 0.35;
-      orbit.scale.set(1 + scrollCurrent * 0.12, 1.2 * (1 + scrollCurrent * 0.12), 0.8 * (1 + scrollCurrent * 0.12));
-      orbit.rotation.z = (prefersReducedMotion ? 0.18 : elapsed * 0.1) + scrollCurrent * 0.75;
-      core.rotation.x = (prefersReducedMotion ? 0.14 : elapsed * 0.08) + scrollCurrent * 0.35;
-      core.rotation.y = (prefersReducedMotion ? 0.32 : elapsed * 0.13) + scrollCurrent * 0.5;
+      core.position.z = 0;
+      orbit.scale.set(1, 1.2, 0.8);
+      orbit.rotation.z = prefersReducedMotion ? 0.18 : elapsed * 0.1;
+      core.rotation.x = prefersReducedMotion ? 0.14 : elapsed * 0.08;
+      core.rotation.y = prefersReducedMotion ? 0.32 : elapsed * 0.13;
       coreWire.rotation.x = prefersReducedMotion ? -0.08 : -elapsed * 0.06;
       coreWire.rotation.y = prefersReducedMotion ? 0.13 : elapsed * 0.1;
       nodes.rotation.z = prefersReducedMotion ? 0 : -elapsed * 0.08;
       particles.rotation.y = prefersReducedMotion ? 0 : elapsed * 0.009;
 
-      cameraLookAt.set(-scrollCurrent * 0.12, 0.04 + scrollCurrent * 0.08, 0);
-      const baseCameraDepth = 5.35 - scrollCurrent * 0.62;
+      cameraLookAt.set(0, 0.04, 0);
+      const baseCameraDepth = 5.35;
       const baseCameraLift = 0.2;
       const cameraRadius = Math.hypot(baseCameraDepth, baseCameraLift);
       const cameraElevation = Math.atan2(baseCameraLift, baseCameraDepth) + cameraOrbitPitch;
-      const cameraTargetX = pointerCurrent.x * 0.1 + scrollCurrent * 0.24;
+      const cameraTargetX = pointerCurrent.x * 0.1;
       const cameraTargetY = cameraLookAt.y + Math.sin(cameraElevation) * cameraRadius;
       const cameraTargetZ = cameraLookAt.z + Math.cos(cameraElevation) * cameraRadius;
       camera.position.x += (cameraTargetX - camera.position.x) * easing;
@@ -659,8 +669,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       host.dataset.modelRotationX = sculpture.rotation.x.toFixed(3);
       host.dataset.modelRotationY = sculpture.rotation.y.toFixed(3);
       host.dataset.backgroundProbeNdcY = backgroundProbeNdc.y.toFixed(3);
-      host.dataset.scrollProgress = scrollCurrent.toFixed(3);
-      updateMaterialState(scrollCurrent);
+      updateMaterialState(0);
     };
 
     const draw = (time: number) => {
@@ -671,17 +680,19 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       lastFrameTime = time;
       if (!prefersReducedMotion) elapsed += delta;
       updateScene(delta);
-      renderer.render(scene, camera);
+      if (!isCanvasFullyMasked) renderer.render(scene, camera);
 
       const inertiaActive = Math.abs(yawVelocity) > 0.002 || Math.abs(pitchVelocity) > 0.002;
-      const scrollSettling = Math.abs(scrollTarget - scrollCurrent) > 0.001;
-      if (!prefersReducedMotion || isDragging || inertiaActive || scrollSettling) {
+      if (!isCanvasFullyMasked && (!prefersReducedMotion || isDragging || inertiaActive)) {
         animationFrame = window.requestAnimationFrame(draw);
       }
     };
 
     const requestDraw = () => {
-      if (animationFrame === 0 && !document.hidden && isSceneVisible) {
+      if (
+        animationFrame === 0
+        && shouldRenderScene(!document.hidden, isSceneVisible, isCanvasFullyMasked)
+      ) {
         animationFrame = window.requestAnimationFrame(draw);
       }
     };
@@ -946,7 +957,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       <p className="sr-only" id="artifact-scene-help">
         Drag or swipe to turn the desk chair 360 degrees horizontally. Drag upward
         for an overhead view; rotation stops at the horizon and never passes below
-        the chair. Scroll the page to shift the scene. When focused, use the arrow
+        the chair. Scroll the page to slide the whole rendered scene down behind
+        its frame; rendering pauses once it is hidden. When focused, use the arrow
         keys to rotate and Home or R to reset the view.
       </p>
       <button className="scene-reset" type="button" data-scene-reset>
