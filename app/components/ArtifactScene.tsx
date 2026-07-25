@@ -4,7 +4,12 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { getSceneScrollState, shouldRenderScene } from "./sceneScroll.mjs";
+import {
+  getSceneScrollState,
+  interpolateSceneScrollOffset,
+  isSceneScrollFullyMasked,
+  shouldRenderScene,
+} from "./sceneScroll.mjs";
 
 export type ArtifactSceneProps = {
   className?: string;
@@ -541,6 +546,9 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     let yawVelocity = 0;
     let pitchVelocity = 0;
     let isCanvasFullyMasked = false;
+    let currentScrollOffset = 0;
+    let targetScrollOffset = 0;
+    let scrollTravel = Math.max(host.clientHeight, 1);
     let lastInteractionTime = -Infinity;
     let lastStage = "";
 
@@ -556,21 +564,51 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       camera.updateProjectionMatrix();
     };
 
-    const syncScroll = () => {
-      if (!hero) return;
+    const applyScrollOffset = (offset: number) => {
+      currentScrollOffset = THREE.MathUtils.clamp(offset, 0, scrollTravel);
+      isCanvasFullyMasked = isSceneScrollFullyMasked(
+        currentScrollOffset,
+        targetScrollOffset,
+        scrollTravel,
+      );
+      renderer.domElement.style.transform = `translate3d(0, ${currentScrollOffset.toFixed(2)}px, 0)`;
+      renderer.domElement.style.visibility = isCanvasFullyMasked ? "hidden" : "visible";
+      host.dataset.scrollOffset = currentScrollOffset.toFixed(2);
+      host.dataset.scrollProgress = (currentScrollOffset / scrollTravel).toFixed(3);
+      host.dataset.sceneMasked = String(isCanvasFullyMasked);
+      host.dataset.renderState = isCanvasFullyMasked ? "suspended" : "active";
+    };
+
+    const syncScrollTarget = (immediate = false) => {
+      if (!hero) return false;
       const heroTop = window.scrollY + hero.getBoundingClientRect().top;
       const state = getSceneScrollState(window.scrollY, heroTop, host.clientHeight);
-      isCanvasFullyMasked = state.fullyMasked;
-      renderer.domElement.style.transform = `translate3d(0, ${state.offset.toFixed(2)}px, 0)`;
-      renderer.domElement.style.visibility = state.fullyMasked ? "hidden" : "visible";
-      host.dataset.scrollOffset = state.offset.toFixed(2);
-      host.dataset.scrollProgress = state.progress.toFixed(3);
-      host.dataset.sceneMasked = String(state.fullyMasked);
-      host.dataset.renderState = state.fullyMasked ? "suspended" : "active";
+      scrollTravel = Math.max(host.clientHeight, 1);
+      targetScrollOffset = state.offset;
+
+      if (immediate || prefersReducedMotion) {
+        applyScrollOffset(targetScrollOffset);
+        return false;
+      }
+
+      const isMoving = Math.abs(targetScrollOffset - currentScrollOffset) >= 0.1;
+      applyScrollOffset(currentScrollOffset);
+      return isMoving;
+    };
+
+    const updateScrollMotion = (delta: number) => {
+      const nextOffset = prefersReducedMotion
+        ? targetScrollOffset
+        : interpolateSceneScrollOffset(currentScrollOffset, targetScrollOffset, delta);
+      const isMoving = Math.abs(targetScrollOffset - nextOffset) >= 0.1;
+      applyScrollOffset(isMoving ? nextOffset : targetScrollOffset);
+      return isMoving;
     };
 
     const handleScroll = () => {
-      syncScroll();
+      const wasFullyMasked = isCanvasFullyMasked;
+      syncScrollTarget();
+      if (wasFullyMasked && !isCanvasFullyMasked) lastFrameTime = performance.now();
       requestDraw();
     };
 
@@ -679,11 +717,15 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       const delta = Math.min((time - lastFrameTime) / 1000, 0.05);
       lastFrameTime = time;
       if (!prefersReducedMotion) elapsed += delta;
+      const scrollMotionActive = updateScrollMotion(delta);
       updateScene(delta);
       if (!isCanvasFullyMasked) renderer.render(scene, camera);
 
       const inertiaActive = Math.abs(yawVelocity) > 0.002 || Math.abs(pitchVelocity) > 0.002;
-      if (!isCanvasFullyMasked && (!prefersReducedMotion || isDragging || inertiaActive)) {
+      if (
+        !isCanvasFullyMasked
+        && (!prefersReducedMotion || isDragging || inertiaActive || scrollMotionActive)
+      ) {
         animationFrame = window.requestAnimationFrame(draw);
       }
     };
@@ -860,18 +902,20 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       window.cancelAnimationFrame(animationFrame);
       animationFrame = 0;
       lastFrameTime = performance.now();
+      syncScrollTarget(true);
       requestDraw();
     };
 
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      syncScroll();
+      syncScrollTarget(true);
       requestDraw();
     });
     const visibilityObserver = new IntersectionObserver(
       ([entry]) => {
         isSceneVisible = entry.isIntersecting;
         if (!isSceneVisible) {
+          syncScrollTarget(true);
           window.cancelAnimationFrame(animationFrame);
           animationFrame = 0;
         } else {
@@ -899,7 +943,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     motionQuery.addEventListener("change", handleMotionPreference);
 
     resize();
-    syncScroll();
+    syncScrollTarget(true);
     updateScene(0);
     requestDraw();
 
