@@ -25,7 +25,7 @@ export default function Home() {
         <div className="hero-grid" aria-hidden="true" />
         <div className="hero-scene">
           <LazyArtifactScene />
-          <div className="scene-note scene-note--bottom"><span className="orbit-dot" aria-hidden="true" />Drag to turn · Pull up to look above</div>
+          <div className="scene-note scene-note--bottom"><span className="orbit-dot" aria-hidden="true" />Drag the chair · Pull up to look above</div>
         </div>
 
         <div className="hero-copy">
