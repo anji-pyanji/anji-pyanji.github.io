@@ -392,6 +392,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const coreStart = new THREE.Color(0x68cfff);
     const coreEnd = new THREE.Color(0xd9f8ff);
     const cameraLookAt = new THREE.Vector3();
+    const backgroundProbeWorld = new THREE.Vector3(2, -1.572, -1);
+    const backgroundProbeNdc = new THREE.Vector3();
 
     let prefersReducedMotion = motionQuery.matches;
     let animationFrame = 0;
@@ -494,7 +496,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         0,
         -0.045 - pointerCurrent.y * 0.055 + scrollCurrent * 0.16,
       );
-      sculpture.rotation.x = orbitPitch + passivePitch;
+      const cameraOrbitPitch = clampOrbitPitch(orbitPitch + passivePitch);
+      sculpture.rotation.x = 0;
       sculpture.rotation.y = 0.42 + orbitYaw + ambientAngle + pointerCurrent.x * 0.075 + scrollCurrent * 1.08;
       sculpture.rotation.z = 0.018 + pointerCurrent.x * 0.018 - scrollCurrent * 0.08;
 
@@ -512,14 +515,34 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       nodes.rotation.z = prefersReducedMotion ? 0 : -elapsed * 0.08;
       particles.rotation.y = prefersReducedMotion ? 0 : elapsed * 0.009;
 
-      camera.position.x += (pointerCurrent.x * 0.1 + scrollCurrent * 0.24 - camera.position.x) * easing;
-      camera.position.y += (0.24 - pointerCurrent.y * 0.07 + scrollCurrent * 0.08 - camera.position.y) * easing;
-      camera.position.z += (5.35 - scrollCurrent * 0.62 - camera.position.z) * easing;
       cameraLookAt.set(-scrollCurrent * 0.12, 0.04 + scrollCurrent * 0.08, 0);
+      const baseCameraDepth = 5.35 - scrollCurrent * 0.62;
+      const baseCameraLift = 0.2;
+      const cameraRadius = Math.hypot(baseCameraDepth, baseCameraLift);
+      const cameraElevation = Math.atan2(baseCameraLift, baseCameraDepth) + cameraOrbitPitch;
+      const cameraTargetX = pointerCurrent.x * 0.1 + scrollCurrent * 0.24;
+      const cameraTargetY = cameraLookAt.y + Math.sin(cameraElevation) * cameraRadius;
+      const cameraTargetZ = cameraLookAt.z + Math.cos(cameraElevation) * cameraRadius;
+      camera.position.x += (cameraTargetX - camera.position.x) * easing;
+      camera.position.y += (cameraTargetY - camera.position.y) * easing;
+      camera.position.z += (cameraTargetZ - camera.position.z) * easing;
       camera.lookAt(cameraLookAt);
+      camera.updateMatrixWorld();
+      backgroundProbeNdc.copy(backgroundProbeWorld).project(camera);
       host.dataset.orbitYaw = orbitYaw.toFixed(3);
       host.dataset.orbitPitch = orbitPitch.toFixed(3);
-      host.dataset.renderedPitch = sculpture.rotation.x.toFixed(3);
+      host.dataset.renderedPitch = cameraOrbitPitch.toFixed(3);
+      host.dataset.cameraPitch = cameraOrbitPitch.toFixed(3);
+      host.dataset.cameraY = camera.position.y.toFixed(3);
+      host.dataset.cameraZ = camera.position.z.toFixed(3);
+      host.dataset.modelPitch = sculpture.rotation.x.toFixed(3);
+      host.dataset.modelYaw = sculpture.rotation.y.toFixed(3);
+      host.dataset.cameraElevation = cameraElevation.toFixed(3);
+      host.dataset.cameraPositionY = camera.position.y.toFixed(3);
+      host.dataset.cameraPositionZ = camera.position.z.toFixed(3);
+      host.dataset.modelRotationX = sculpture.rotation.x.toFixed(3);
+      host.dataset.modelRotationY = sculpture.rotation.y.toFixed(3);
+      host.dataset.backgroundProbeNdcY = backgroundProbeNdc.y.toFixed(3);
       host.dataset.scrollProgress = scrollCurrent.toFixed(3);
       updateMaterialState(scrollCurrent);
     };
