@@ -20,9 +20,11 @@ test("server-renders Angelina's portfolio", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>Angelina Pyankova — 3D Artist<\/title>/i);
-  assert.match(html, /Ideas, shaped/);
-  assert.match(html, /Selected practice/);
+  assert.match(html, /I turn ideas/);
+  assert.match(html, /My work/);
+  assert.match(html, /View details/);
+  assert.match(html, /Hi, I’m Angelina/);
   assert.match(html, /Fusion 360/);
-  assert.match(html, /Available for freelance/);
-  assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
+  assert.match(html, /Open for freelance work/);
+  assert.doesNotMatch(html, /Object study 001|Interactive \/ WebGL|Live view|Selected practice|Space \/ Light \/ Atmosphere|codex-preview|react-loading-skeleton/i);
 });

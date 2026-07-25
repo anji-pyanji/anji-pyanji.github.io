@@ -15,17 +15,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: "Angelina Pyankova — 3D Artist",
-    description: "3D artist working across archviz, product design, modeling, rendering, and real-time 3D.",
+    description: "3D portfolio by Angelina Pyankova, featuring archviz, product design, modelling, rendering, and real-time 3D.",
     openGraph: {
-      title: "Angelina Pyankova — Ideas, shaped in three dimensions.",
-      description: "Archviz, product design, modeling, rendering, and real-time 3D.",
+      title: "Angelina Pyankova — 3D Artist",
+      description: "Archviz, product design, modelling, rendering, and real-time 3D.",
       type: "website",
       images: [{ url: ogImage, width: 1536, height: 1024, alt: "Angelina Pyankova — 3D Artist" }],
     },
     twitter: {
       card: "summary_large_image",
       title: "Angelina Pyankova — 3D Artist",
-      description: "Ideas, shaped in three dimensions.",
+      description: "Archviz, product design, modelling, rendering, and real-time 3D.",
       images: [ogImage],
     },
   };

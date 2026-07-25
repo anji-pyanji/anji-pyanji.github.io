@@ -384,7 +384,6 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const pointerCurrent = new THREE.Vector2();
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const hero = host.closest<HTMLElement>(".hero");
-    const stateLabel = host.querySelector<HTMLElement>("[data-scene-state]");
     const resetButton = host.querySelector<HTMLButtonElement>("[data-scene-reset]");
     const portalStart = new THREE.Color(0x12345b);
     const portalEnd = new THREE.Color(0x78d9ff);
@@ -461,7 +460,6 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       if (stage !== lastStage) {
         lastStage = stage;
         host.dataset.sceneStage = stage.toLowerCase();
-        if (stateLabel) stateLabel.textContent = stage;
       }
     };
 
@@ -816,10 +814,6 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         width: "100%",
       }}
     >
-      <div className="artifact-hud" aria-hidden="true">
-        <span><i /> Live view</span>
-        <span data-scene-state>FORM</span>
-      </div>
       <p className="sr-only" id="artifact-scene-help">
         Drag or swipe to orbit the sculpture 360 degrees horizontally. Tilt upward
         for an overhead view; rotation stops at the horizon and never passes below
