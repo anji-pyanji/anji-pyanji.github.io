@@ -239,6 +239,20 @@ button { font: inherit; }
 .artifact-scene { position: relative; cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; }
 .artifact-scene[data-dragging="true"] { cursor: grabbing; }
 .artifact-scene--loading { background: radial-gradient(circle at 52% 48%, rgba(185,165,220,.22), transparent 27%); }
+.artifact-scene[data-model-state="loading"]::after {
+  content: "Setting the scene…";
+  position: absolute;
+  z-index: 5;
+  left: 24px;
+  bottom: 24px;
+  padding: 10px 14px;
+  border: 1px solid rgba(248,241,233,.14);
+  border-radius: 999px;
+  background: rgba(11,9,12,.4);
+  color: rgba(248,241,233,.68);
+  font: 570 11px/1 var(--font-sans);
+  backdrop-filter: blur(12px);
+}
 .scene-reset {
   position: absolute;
   z-index: 5;

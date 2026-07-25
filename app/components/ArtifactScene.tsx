@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
 export type ArtifactSceneProps = {
   className?: string;
@@ -98,6 +100,36 @@ function seededRandomFactory(seed = 4729) {
   };
 }
 
+function disposeObjectResources(root: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
+    geometries.add(object.geometry);
+    const objectMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    for (const material of objectMaterials) materials.add(material);
+  });
+
+  for (const material of materials) {
+    for (const value of Object.values(material)) {
+      if (value instanceof THREE.Texture) textures.add(value);
+    }
+  }
+
+  textures.forEach((texture) => {
+    if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap) {
+      texture.image.close();
+    }
+    texture.dispose();
+  });
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+}
+
 export function ArtifactScene({ className }: ArtifactSceneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
 
@@ -106,6 +138,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     if (!host) return;
     host.dataset.dragging = "false";
     host.dataset.interacted = "false";
+    host.dataset.modelState = "loading";
+    host.setAttribute("aria-busy", "true");
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09080b);
@@ -192,6 +226,12 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const sculpture = new THREE.Group();
     sculpture.position.y = 0.08;
     scene.add(sculpture);
+    const proceduralFallback = new THREE.Group();
+    proceduralFallback.visible = false;
+    sculpture.add(proceduralFallback);
+    const showcaseModel = new THREE.Group();
+    showcaseModel.visible = false;
+    sculpture.add(showcaseModel);
 
     const portalMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 0.86,
@@ -215,7 +255,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     portal.scale.setScalar(1.07);
     portal.castShadow = true;
     portal.receiveShadow = true;
-    sculpture.add(portal);
+    proceduralFallback.add(portal);
 
     const mobiusMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 1,
@@ -233,7 +273,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     mobius.scale.set(1.04, 1.28, 0.88);
     mobius.castShadow = true;
     mobius.receiveShadow = true;
-    sculpture.add(mobius);
+    proceduralFallback.add(mobius);
 
     const coreMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 1,
@@ -252,7 +292,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.52, 4), coreMaterial);
     core.scale.set(0.78, 1.38, 0.72);
     core.castShadow = true;
-    sculpture.add(core);
+    proceduralFallback.add(core);
 
     const coreWire = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.56, 2),
@@ -264,7 +304,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       }),
     );
     coreWire.scale.copy(core.scale).multiplyScalar(1.03);
-    sculpture.add(coreWire);
+    proceduralFallback.add(coreWire);
 
     const orbitMaterial = new THREE.MeshStandardMaterial({
       color: 0x8bcac8,
@@ -280,7 +320,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     orbit.rotation.x = Math.PI * 0.5;
     orbit.rotation.y = 0.23;
     orbit.scale.set(1, 1.2, 0.8);
-    sculpture.add(orbit);
+    proceduralFallback.add(orbit);
 
     const nodeMaterial = new THREE.MeshStandardMaterial({
       color: 0xffe2d2,
@@ -301,7 +341,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       );
       nodes.add(node);
     }
-    sculpture.add(nodes);
+    proceduralFallback.add(nodes);
 
     const plinthMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 0.45,
@@ -379,6 +419,84 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       }),
     );
     scene.add(particles);
+
+    let isDisposed = false;
+    const modelAbortController = new AbortController();
+    const loadShowcaseModel = async () => {
+      try {
+        const response = await fetch("/models/desk-chair.glb", {
+          signal: modelAbortController.signal,
+        });
+        if (!response.ok) throw new Error(`Desk-chair request failed with ${response.status}`);
+
+        const modelLoader = new GLTFLoader();
+        modelLoader.setMeshoptDecoder(MeshoptDecoder);
+        const gltf = await modelLoader.parseAsync(await response.arrayBuffer(), "/models/");
+        if (isDisposed) {
+          disposeObjectResources(gltf.scene);
+          return;
+        }
+
+        try {
+          const chair = gltf.scene;
+          chair.rotation.y = -2.52;
+          chair.updateMatrixWorld(true);
+
+          const initialBounds = new THREE.Box3().setFromObject(chair);
+          const initialSize = initialBounds.getSize(new THREE.Vector3());
+          const safeHeight = Math.max(initialSize.y, 0.001);
+          const safeFootprint = Math.max(initialSize.x, initialSize.z, 0.001);
+          const scale = Math.min(2.62 / safeHeight, 2.3 / safeFootprint);
+          if (!Number.isFinite(scale) || scale <= 0) throw new Error("Invalid desk-chair bounds");
+
+          chair.scale.multiplyScalar(scale);
+          chair.updateMatrixWorld(true);
+          const fittedBounds = new THREE.Box3().setFromObject(chair);
+          const fittedCenter = fittedBounds.getCenter(new THREE.Vector3());
+          chair.position.x -= fittedCenter.x;
+          chair.position.y += -1.465 - fittedBounds.min.y;
+          chair.position.z -= fittedCenter.z;
+
+          chair.traverse((object) => {
+            if (!(object instanceof THREE.Mesh)) return;
+            object.castShadow = true;
+            object.receiveShadow = true;
+            const meshMaterials = Array.isArray(object.material)
+              ? object.material
+              : [object.material];
+            for (const material of meshMaterials) {
+              if (material instanceof THREE.MeshStandardMaterial) {
+                material.envMapIntensity = 0.8;
+                material.needsUpdate = true;
+              }
+            }
+          });
+
+          showcaseModel.add(chair);
+          proceduralFallback.visible = false;
+          showcaseModel.visible = true;
+          host.dataset.modelState = "ready";
+          host.dataset.modelName = "desk-chair";
+          host.setAttribute("aria-busy", "false");
+          requestDraw();
+        } catch {
+          disposeObjectResources(gltf.scene);
+          proceduralFallback.visible = true;
+          showcaseModel.visible = false;
+          host.dataset.modelState = "fallback";
+          host.setAttribute("aria-busy", "false");
+          requestDraw();
+        }
+      } catch {
+        if (isDisposed || modelAbortController.signal.aborted) return;
+        proceduralFallback.visible = true;
+        showcaseModel.visible = false;
+        host.dataset.modelState = "fallback";
+        host.setAttribute("aria-busy", "false");
+        requestDraw();
+      }
+    };
+    void loadShowcaseModel();
 
     const pointerTarget = new THREE.Vector2();
     const pointerCurrent = new THREE.Vector2();
@@ -488,10 +606,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         ? 0
         : THREE.MathUtils.smoothstep(secondsSinceInput, 2.5, 4);
       ambientAngle += delta * 0.035 * ambientStrength;
-      const idleFloat = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.6) * 0.028 * ambientStrength;
-
-      sculpture.position.x = -scrollCurrent * 0.22;
-      sculpture.position.y = 0.08 + idleFloat + scrollCurrent * 0.17;
+      sculpture.position.x = -scrollCurrent * 0.12;
+      sculpture.position.y = 0.08;
       const passivePitch = Math.max(
         0,
         -0.045 - pointerCurrent.y * 0.055 + scrollCurrent * 0.16,
@@ -499,7 +615,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       const cameraOrbitPitch = clampOrbitPitch(orbitPitch + passivePitch);
       sculpture.rotation.x = 0;
       sculpture.rotation.y = 0.42 + orbitYaw + ambientAngle + pointerCurrent.x * 0.075 + scrollCurrent * 1.08;
-      sculpture.rotation.z = 0.018 + pointerCurrent.x * 0.018 - scrollCurrent * 0.08;
+      sculpture.rotation.z = 0;
 
       portal.position.z = -0.58 - scrollCurrent * 0.42;
       const expansion = 1 + scrollCurrent * 0.11;
@@ -777,6 +893,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     requestDraw();
 
     return () => {
+      isDisposed = true;
+      modelAbortController.abort();
       window.cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
@@ -795,19 +913,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionQuery.removeEventListener("change", handleMotionPreference);
 
-      const geometries = new Set<THREE.BufferGeometry>();
-      const materials = new Set<THREE.Material>();
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
-          geometries.add(object.geometry);
-          const objectMaterials = Array.isArray(object.material)
-            ? object.material
-            : [object.material];
-          for (const material of objectMaterials) materials.add(material);
-        }
-      });
-      geometries.forEach((geometry) => geometry.dispose());
-      materials.forEach((material) => material.dispose());
+      disposeObjectResources(scene);
 
       renderer.renderLists.dispose();
       renderer.dispose();
@@ -824,12 +930,12 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       className={["artifact-scene", className].filter(Boolean).join(" ")}
       role="region"
       tabIndex={0}
-      aria-label="Interactive blue-metal 3D sculpture"
-      aria-roledescription="interactive 3D sculpture"
+      aria-label="Interactive 3D desk chair"
+      aria-roledescription="interactive 3D model"
       aria-describedby="artifact-scene-help"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home R Escape"
       style={{
-        background: "#030814",
+        background: "#09080b",
         height: "100%",
         minHeight: "420px",
         overflow: "hidden",
@@ -838,9 +944,9 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       }}
     >
       <p className="sr-only" id="artifact-scene-help">
-        Drag or swipe to orbit the sculpture 360 degrees horizontally. Drag upward
+        Drag or swipe to turn the desk chair 360 degrees horizontally. Drag upward
         for an overhead view; rotation stops at the horizon and never passes below
-        the sculpture. Scroll the page to transform it. When focused, use the arrow
+        the chair. Scroll the page to shift the scene. When focused, use the arrow
         keys to rotate and Home or R to reset the view.
       </p>
       <button className="scene-reset" type="button" data-scene-reset>

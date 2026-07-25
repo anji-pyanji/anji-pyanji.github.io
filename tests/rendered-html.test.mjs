@@ -25,8 +25,9 @@ test("server-renders Angelina's portfolio", async () => {
   assert.match(html, /View work/);
   assert.match(html, /optical-atmosphere/);
   assert.match(html, /lens-dust/);
+  assert.match(html, /Loading interactive 3D desk chair/);
   assert.match(html, /Hi, I’m Angelina/);
   assert.match(html, /Fusion 360/);
   assert.match(html, /Open for freelance work/);
-  assert.doesNotMatch(html, /Object study 001|Interactive \/ WebGL|Live view|Selected practice|Space \/ Light \/ Atmosphere|codex-preview|react-loading-skeleton/i);
+  assert.doesNotMatch(html, /blue-metal 3D sculpture|Object study 001|Interactive \/ WebGL|Live view|Selected practice|Space \/ Light \/ Atmosphere|codex-preview|react-loading-skeleton/i);
 });
