@@ -86,6 +86,9 @@
   cursor: pointer;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+  transform: scale(1);
+  transform-origin: center;
+  transition: border-color .28s ease, background .28s ease, transform .32s cubic-bezier(.2,.75,.25,1);
 }
 
 .close i {
@@ -100,7 +103,7 @@
   font-style: normal;
 }
 
-.close:hover { border-color: rgb(var(--gallery-tint-rgb) / .9); }
+.close:hover { border-color: rgb(var(--gallery-tint-rgb) / .9); transform: scale(1.015); }
 .close:focus-visible { outline: 2px solid var(--gallery-tint-ink); outline-offset: 4px; }
 
 .visual {
@@ -209,7 +212,7 @@
 }
 
 @media (max-width: 520px) {
-  .close { top: 12px; right: 12px; }
+  .close { top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; justify-content: center; }
   .close span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
   .visual { min-height: 45svh; }
   .meta { grid-template-columns: 1fr; gap: 22px; }
@@ -217,4 +220,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .close:hover { transform: none; }
 }
