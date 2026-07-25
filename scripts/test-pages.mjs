@@ -11,7 +11,7 @@ const testEnvironment = {
 
 for (const [command, argumentsList] of [
   [process.execPath, [npmCli, "run", "build:pages"]],
-  [process.execPath, ["--test", "tests/pages-build.test.mjs", "tests/glb-asset.test.mjs", "tests/scene-scroll.test.mjs"]],
+  [process.execPath, ["--test", "tests/pages-build.test.mjs", "tests/glb-asset.test.mjs", "tests/scene-scroll.test.mjs", "tests/localization.test.mjs"]],
 ]) {
   const result = spawnSync(command, argumentsList, {
     env: testEnvironment,

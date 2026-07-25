@@ -10,6 +10,7 @@ import {
   isSceneScrollFullyMasked,
   shouldRenderScene,
 } from "./sceneScroll.mjs";
+import { useLanguage } from "./LanguageProvider";
 
 export type ArtifactSceneProps = {
   className?: string;
@@ -137,6 +138,7 @@ function disposeObjectResources(root: THREE.Object3D) {
 }
 
 export function ArtifactScene({ className }: ArtifactSceneProps) {
+  const { copy } = useLanguage();
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -985,8 +987,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       className={["artifact-scene", className].filter(Boolean).join(" ")}
       role="region"
       tabIndex={0}
-      aria-label="Interactive 3D desk chair"
-      aria-roledescription="interactive 3D model"
+      aria-label={copy.scene.label}
+      aria-roledescription={copy.scene.roleDescription}
       aria-describedby="artifact-scene-help"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home R Escape"
       style={{
@@ -999,14 +1001,11 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       }}
     >
       <p className="sr-only" id="artifact-scene-help">
-        Drag or swipe to turn the desk chair 360 degrees horizontally. Drag upward
-        for an overhead view; rotation stops at the horizon and never passes below
-        the chair. Scroll the page to slide the whole rendered scene down behind
-        its frame; rendering pauses once it is hidden. When focused, use the arrow
-        keys to rotate and Home or R to reset the view.
+        {copy.scene.help}
       </p>
+      <span className="scene-loading-label" role="status">{copy.scene.setting}</span>
       <button className="scene-reset" type="button" data-scene-reset>
-        Reset view
+        {copy.scene.reset}
       </button>
     </div>
   );

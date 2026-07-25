@@ -2,15 +2,12 @@
 
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatCopy, type SiteCopy, type WorkAreaId } from "../content";
+import { useLanguage } from "./LanguageProvider";
 import styles from "./WorkGrid.module.css";
 
-type WorkArea = {
-  id: string;
-  title: string;
-  summary: string;
-  detail: string;
-  help: string[];
-  tools: string;
+type WorkAreaPresentation = {
+  id: WorkAreaId;
   className: string;
   visualClassName: string;
   palette: {
@@ -20,47 +17,29 @@ type WorkArea = {
   };
 };
 
-const workAreas: WorkArea[] = [
+type WorkArea = WorkAreaPresentation & SiteCopy["work"]["items"][WorkAreaId];
+
+const workAreaPresentation: WorkAreaPresentation[] = [
   {
     id: "archviz",
-    title: "Archviz",
-    summary: "Architectural visualisation for interiors, exteriors, materials, and lighting.",
-    detail: "I build and render 3D spaces that make the design easy to understand and present.",
-    help: ["3D scene building", "Materials and lighting", "Still renders"],
-    tools: "Cinema 4D and Blender",
     className: "practice-card practice-card--architecture",
     visualClassName: "practice-card--architecture",
     palette: { color: "#d69272", rgb: "214 146 114", ink: "#fff4ed" },
   },
   {
     id: "product-modelling",
-    title: "Product modelling",
-    summary: "Practical product models developed from a brief, rough sketch, or early idea.",
-    detail: "I turn ideas into clean 3D forms and refine the details as the design develops.",
-    help: ["Product concepts", "Hard-surface modelling", "Precise 3D forms"],
-    tools: "Fusion 360, Cinema 4D, and Blender",
     className: "practice-card practice-card--product",
     visualClassName: "practice-card--product",
     palette: { color: "#d0b45f", rgb: "208 180 95", ink: "#fff8df" },
   },
   {
     id: "modelling-rendering",
-    title: "Modelling + rendering",
-    summary: "3D models and finished renders for products, concepts, and experiments.",
-    detail: "I work through the model, materials, lighting, and final image so the idea reads clearly.",
-    help: ["3D modelling", "Materials and lighting", "Finished still images"],
-    tools: "Cinema 4D and Blender",
     className: "practice-card practice-card--render",
     visualClassName: "practice-card--render",
     palette: { color: "#ad7eba", rgb: "173 126 186", ink: "#fff1ff" },
   },
   {
     id: "realtime-3d",
-    title: "Real-time 3D",
-    summary: "Interactive 3D work and visual experiments made for real-time viewing.",
-    detail: "I create lightweight 3D scenes and assets that can be explored instead of only viewed as a still image.",
-    help: ["Optimised 3D assets", "Interactive scenes", "Real-time experiments"],
-    tools: "Blender, Cinema 4D, and RT3D workflows",
     className: "practice-card practice-card--realtime",
     visualClassName: "practice-card--realtime",
     palette: { color: "#5da995", rgb: "93 169 149", ink: "#eafff8" },
@@ -77,12 +56,18 @@ function paletteStyle(item: WorkArea): CSSProperties {
   } as CSSProperties;
 }
 
-function StudyArtwork({ item, labelled = false }: { item: WorkArea; labelled?: boolean }) {
+function StudyArtwork({
+  labelled = false,
+  visualAria,
+}: {
+  labelled?: boolean;
+  visualAria?: string;
+}) {
   return (
     <div
       className="study-art"
       aria-hidden={labelled ? undefined : true}
-      aria-label={labelled ? `${item.title} visual by Angelina Pyankova` : undefined}
+      aria-label={labelled ? visualAria : undefined}
       role={labelled ? "img" : undefined}
     >
       <div className="study-grid" />
@@ -92,11 +77,19 @@ function StudyArtwork({ item, labelled = false }: { item: WorkArea; labelled?: b
 }
 
 export function WorkGrid() {
+  const { copy } = useLanguage();
   const [openId, setOpenId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
-  const activeItem = useMemo(() => workAreas.find((item) => item.id === openId) ?? null, [openId]);
+  const workAreas = useMemo(
+    () => workAreaPresentation.map((item) => ({ ...item, ...copy.work.items[item.id] })),
+    [copy.work.items],
+  );
+  const activeItem = useMemo(
+    () => workAreas.find((item) => item.id === openId) ?? null,
+    [openId, workAreas],
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -169,7 +162,7 @@ export function WorkGrid() {
               style={paletteStyle(item)}
             >
               <div className="practice-preview">
-                <StudyArtwork item={item} />
+                <StudyArtwork />
                 <div className="practice-content">
                   <div>
                     <h3 id={titleId}>{item.title}</h3>
@@ -179,10 +172,10 @@ export function WorkGrid() {
                     className="work-toggle"
                     type="button"
                     aria-haspopup="dialog"
-                    aria-label={`View ${item.title} work`}
+                    aria-label={formatCopy(copy.work.viewAria, { title: item.title })}
                     onClick={(event) => openDialog(item, event.currentTarget)}
                   >
-                    <span>View work</span>
+                    <span>{copy.work.view}</span>
                     <i aria-hidden="true">↗</i>
                   </button>
                 </div>
@@ -212,32 +205,35 @@ export function WorkGrid() {
               ref={closeButtonRef}
               type="button"
               onClick={closeDialog}
-              aria-label={`Close ${activeItem.title} work`}
+              aria-label={formatCopy(copy.work.closeAria, { title: activeItem.title })}
             >
-              <span>Close</span><i aria-hidden="true">×</i>
+              <span>{copy.work.close}</span><i aria-hidden="true">×</i>
             </button>
 
             <div className={`${styles.visual} ${activeItem.visualClassName}`}>
-              <StudyArtwork item={activeItem} labelled />
-              <span className={styles.visualLabel} aria-hidden="true">Angelina Pyankova</span>
+              <StudyArtwork
+                labelled
+                visualAria={formatCopy(copy.work.visualAria, { title: activeItem.title })}
+              />
+              <span className={styles.visualLabel} aria-hidden="true">{copy.brand.name}</span>
             </div>
 
             <div className={styles.details}>
-              <p className={styles.kicker}>My work</p>
+              <p className={styles.kicker}>{copy.work.eyebrow}</p>
               <h3 id={`${activeItem.id}-dialog-title`}>{activeItem.title}</h3>
               <p id={`${activeItem.id}-dialog-description`} className={styles.lede}>{activeItem.detail}</p>
               <div className={styles.meta}>
                 <div>
-                  <h4>What I make</h4>
+                  <h4>{copy.work.whatIMake}</h4>
                   <ul>{activeItem.help.map((line) => <li key={line}>{line}</li>)}</ul>
                 </div>
                 <div>
-                  <h4>Made with</h4>
+                  <h4>{copy.work.madeWith}</h4>
                   <p>{activeItem.tools}</p>
                 </div>
               </div>
               <a className={styles.contact} href="#contact" onClick={closeDialog}>
-                Ask me about this kind of work <span aria-hidden="true">→</span>
+                {copy.work.contactCta} <span aria-hidden="true">→</span>
               </a>
             </div>
           </article>

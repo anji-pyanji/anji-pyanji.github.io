@@ -32,6 +32,9 @@ test("server-renders Angelina's portfolio", async () => {
   assert.ok(heroStart >= 0);
   assert.ok(html.indexOf("light-leak--aqua", heroStart) > heroStart);
   assert.match(html, /Loading interactive 3D desk chair/);
+  assert.match(html, /Choose language/);
+  assert.match(html, />EN</);
+  assert.match(html, />RU</);
   assert.match(html, /Hi, I’m Angelina/);
   assert.match(html, /Fusion 360/);
   assert.match(html, /Open for freelance work/);
