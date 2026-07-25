@@ -8,6 +8,16 @@ export type ArtifactSceneProps = {
 };
 
 const TAU = Math.PI * 2;
+const MIN_ORBIT_PITCH = -0.65;
+const MAX_ORBIT_PITCH = 0;
+
+function normalizeOrbitYaw(yaw: number) {
+  return THREE.MathUtils.euclideanModulo(yaw + Math.PI, TAU) - Math.PI;
+}
+
+function clampOrbitPitch(pitch: number) {
+  return THREE.MathUtils.clamp(pitch, MIN_ORBIT_PITCH, MAX_ORBIT_PITCH);
+}
 
 function createMobiusGeometry(
   radius = 1,
@@ -462,8 +472,10 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       scrollCurrent = THREE.MathUtils.lerp(scrollCurrent, scrollTarget, scrollEasing);
 
       if (!isDragging && !prefersReducedMotion) {
-        orbitYaw += yawVelocity * delta;
-        orbitPitch = THREE.MathUtils.clamp(orbitPitch + pitchVelocity * delta, -0.65, 0.55);
+        orbitYaw = normalizeOrbitYaw(orbitYaw + yawVelocity * delta);
+        const nextPitch = orbitPitch + pitchVelocity * delta;
+        orbitPitch = clampOrbitPitch(nextPitch);
+        if (orbitPitch !== nextPitch) pitchVelocity = 0;
         const damping = Math.exp(-5.5 * delta);
         yawVelocity *= damping;
         pitchVelocity *= damping;
@@ -480,7 +492,11 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
 
       sculpture.position.x = -scrollCurrent * 0.22;
       sculpture.position.y = 0.08 + idleFloat + scrollCurrent * 0.17;
-      sculpture.rotation.x = -0.045 + orbitPitch - pointerCurrent.y * 0.055 + scrollCurrent * 0.16;
+      const passivePitch = Math.min(
+        0,
+        -0.045 - pointerCurrent.y * 0.055 + scrollCurrent * 0.16,
+      );
+      sculpture.rotation.x = orbitPitch + passivePitch;
       sculpture.rotation.y = 0.42 + orbitYaw + ambientAngle + pointerCurrent.x * 0.075 + scrollCurrent * 1.08;
       sculpture.rotation.z = 0.018 + pointerCurrent.x * 0.018 - scrollCurrent * 0.08;
 
@@ -505,6 +521,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       camera.lookAt(cameraLookAt);
       host.dataset.orbitYaw = orbitYaw.toFixed(3);
       host.dataset.orbitPitch = orbitPitch.toFixed(3);
+      host.dataset.renderedPitch = sculpture.rotation.x.toFixed(3);
       host.dataset.scrollProgress = scrollCurrent.toFixed(3);
       updateMaterialState(scrollCurrent);
     };
@@ -587,10 +604,13 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         const timeDelta = Math.max((event.timeStamp - lastPointerTime) / 1000, 0.008);
         const yawDelta = deltaX * 0.0065;
         const pitchDelta = deltaY * 0.0052;
-        orbitYaw += yawDelta;
-        orbitPitch = THREE.MathUtils.clamp(orbitPitch + pitchDelta, -0.65, 0.55);
+        orbitYaw = normalizeOrbitYaw(orbitYaw + yawDelta);
+        const nextPitch = orbitPitch + pitchDelta;
+        orbitPitch = clampOrbitPitch(nextPitch);
         yawVelocity = THREE.MathUtils.clamp(yawDelta / timeDelta, -3, 3);
-        pitchVelocity = THREE.MathUtils.clamp(pitchDelta / timeDelta, -2, 2);
+        pitchVelocity = orbitPitch === nextPitch
+          ? THREE.MathUtils.clamp(pitchDelta / timeDelta, -2, 2)
+          : 0;
         lastPointerX = event.clientX;
         lastPointerY = event.clientY;
         lastPointerTime = event.timeStamp;
@@ -642,10 +662,22 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       const step = event.shiftKey ? 0.28 : 0.14;
       let handled = true;
       switch (event.key) {
-        case "ArrowLeft": orbitYaw -= step; break;
-        case "ArrowRight": orbitYaw += step; break;
-        case "ArrowUp": orbitPitch = Math.max(-0.65, orbitPitch - step); break;
-        case "ArrowDown": orbitPitch = Math.min(0.55, orbitPitch + step); break;
+        case "ArrowLeft":
+          orbitYaw = normalizeOrbitYaw(orbitYaw - step);
+          yawVelocity = 0;
+          break;
+        case "ArrowRight":
+          orbitYaw = normalizeOrbitYaw(orbitYaw + step);
+          yawVelocity = 0;
+          break;
+        case "ArrowUp":
+          orbitPitch = clampOrbitPitch(orbitPitch - step);
+          pitchVelocity = 0;
+          break;
+        case "ArrowDown":
+          orbitPitch = clampOrbitPitch(orbitPitch + step);
+          pitchVelocity = 0;
+          break;
         case "Home":
         case "r":
         case "R": resetView(); break;
@@ -789,8 +821,10 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         <span data-scene-state>FORM</span>
       </div>
       <p className="sr-only" id="artifact-scene-help">
-        Drag or swipe to orbit the sculpture. Scroll the page to transform it.
-        When focused, use the arrow keys to rotate and Home or R to reset the view.
+        Drag or swipe to orbit the sculpture 360 degrees horizontally. Tilt upward
+        for an overhead view; rotation stops at the horizon and never passes below
+        the sculpture. Scroll the page to transform it. When focused, use the arrow
+        keys to rotate and Home or R to reset the view.
       </p>
       <button className="scene-reset" type="button" data-scene-reset>
         Reset view

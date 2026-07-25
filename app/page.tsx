@@ -32,7 +32,7 @@ export default function Home() {
         <div className="hero-scene">
           <LazyArtifactScene />
           <div className="scene-note scene-note--top"><span>Object study 001</span><span>Interactive / WebGL</span></div>
-          <div className="scene-note scene-note--bottom"><span className="orbit-dot" aria-hidden="true" />Drag / swipe to orbit · Scroll transforms</div>
+          <div className="scene-note scene-note--bottom"><span className="orbit-dot" aria-hidden="true" />360° orbit / upward view · Scroll transforms</div>
         </div>
 
         <div className="hero-copy">
