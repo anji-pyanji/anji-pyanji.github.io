@@ -8,8 +8,8 @@ export type ArtifactSceneProps = {
 };
 
 const TAU = Math.PI * 2;
-const MIN_ORBIT_PITCH = -0.65;
-const MAX_ORBIT_PITCH = 0;
+const MIN_ORBIT_PITCH = 0;
+const MAX_ORBIT_PITCH = 0.65;
 
 function normalizeOrbitYaw(yaw: number) {
   return THREE.MathUtils.euclideanModulo(yaw + Math.PI, TAU) - Math.PI;
@@ -490,7 +490,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
 
       sculpture.position.x = -scrollCurrent * 0.22;
       sculpture.position.y = 0.08 + idleFloat + scrollCurrent * 0.17;
-      const passivePitch = Math.min(
+      const passivePitch = Math.max(
         0,
         -0.045 - pointerCurrent.y * 0.055 + scrollCurrent * 0.16,
       );
@@ -601,7 +601,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
         const deltaY = event.clientY - lastPointerY;
         const timeDelta = Math.max((event.timeStamp - lastPointerTime) / 1000, 0.008);
         const yawDelta = deltaX * 0.0065;
-        const pitchDelta = deltaY * 0.0052;
+        const pitchDelta = -deltaY * 0.0052;
         orbitYaw = normalizeOrbitYaw(orbitYaw + yawDelta);
         const nextPitch = orbitPitch + pitchDelta;
         orbitPitch = clampOrbitPitch(nextPitch);
@@ -669,11 +669,11 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
           yawVelocity = 0;
           break;
         case "ArrowUp":
-          orbitPitch = clampOrbitPitch(orbitPitch - step);
+          orbitPitch = clampOrbitPitch(orbitPitch + step);
           pitchVelocity = 0;
           break;
         case "ArrowDown":
-          orbitPitch = clampOrbitPitch(orbitPitch + step);
+          orbitPitch = clampOrbitPitch(orbitPitch - step);
           pitchVelocity = 0;
           break;
         case "Home":
@@ -815,7 +815,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       }}
     >
       <p className="sr-only" id="artifact-scene-help">
-        Drag or swipe to orbit the sculpture 360 degrees horizontally. Tilt upward
+        Drag or swipe to orbit the sculpture 360 degrees horizontally. Drag upward
         for an overhead view; rotation stops at the horizon and never passes below
         the sculpture. Scroll the page to transform it. When focused, use the arrow
         keys to rotate and Home or R to reset the view.
