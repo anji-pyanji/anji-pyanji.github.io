@@ -25,6 +25,12 @@ test("server-renders Angelina's portfolio", async () => {
   assert.match(html, /View work/);
   assert.match(html, /optical-atmosphere/);
   assert.match(html, /lens-dust/);
+  const opticalLayer = html.match(/<div class="optical-atmosphere"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "";
+  assert.match(opticalLayer, /lens-dust/);
+  assert.doesNotMatch(opticalLayer, /light-leak--aqua/);
+  const heroStart = html.search(/<section class="hero section-shell"/i);
+  assert.ok(heroStart >= 0);
+  assert.ok(html.indexOf("light-leak--aqua", heroStart) > heroStart);
   assert.match(html, /Loading interactive 3D desk chair/);
   assert.match(html, /Hi, I’m Angelina/);
   assert.match(html, /Fusion 360/);

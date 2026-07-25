@@ -60,3 +60,11 @@ test("hero requests the hosted desk-chair asset", async () => {
   assert.match(sceneSource, /setMeshoptDecoder\(MeshoptDecoder\)/);
   assert.doesNotMatch(sceneSource, /Downloads|Telegram Desktop|DeskChair\.glb|\\/);
 });
+
+test("hero glow remains depth-sorted behind the chair", async () => {
+  const sceneSource = await readFile(sceneSourceUrl, "utf8");
+  assert.match(
+    sceneSource,
+    /const haloMaterial = new THREE\.ShaderMaterial\(\{[\s\S]*?depthTest:\s*true,[\s\S]*?depthWrite:\s*false,/,
+  );
+});

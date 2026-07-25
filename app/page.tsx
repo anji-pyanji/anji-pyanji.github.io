@@ -7,7 +7,6 @@ export default function Home() {
       <div className="optical-atmosphere" aria-hidden="true">
         <i className="light-leak light-leak--amber" />
         <i className="light-leak light-leak--rose" />
-        <i className="light-leak light-leak--aqua" />
         <i className="lens-dust" />
       </div>
 
@@ -22,6 +21,7 @@ export default function Home() {
       </header>
 
       <section className="hero section-shell" aria-labelledby="hero-title">
+        <i className="light-leak light-leak--aqua" aria-hidden="true" />
         <div className="hero-grid" aria-hidden="true" />
         <div className="hero-scene">
           <LazyArtifactScene />

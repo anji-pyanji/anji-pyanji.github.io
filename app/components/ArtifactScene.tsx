@@ -170,7 +170,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     host.appendChild(renderer.domElement);
 
     const haloMaterial = new THREE.ShaderMaterial({
-      depthTest: false,
+      depthTest: true,
       depthWrite: false,
       fragmentShader: `
         varying vec2 vUv;
