@@ -22,7 +22,9 @@ test("server-renders Angelina's portfolio", async () => {
   assert.match(html, /<title>Angelina Pyankova — 3D Artist<\/title>/i);
   assert.match(html, /I turn ideas/);
   assert.match(html, /My work/);
-  assert.match(html, /View details/);
+  assert.match(html, /View work/);
+  assert.match(html, /optical-atmosphere/);
+  assert.match(html, /lens-dust/);
   assert.match(html, /Hi, I’m Angelina/);
   assert.match(html, /Fusion 360/);
   assert.match(html, /Open for freelance work/);

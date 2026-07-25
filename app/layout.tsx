@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
   const protocol = requestHeaders.get("x-forwarded-proto") ?? (host?.includes("localhost") ? "http" : "https");
   const origin = host ? `${protocol}://${host}` : "https://angelina-pyankova.com";
-  const ogImage = `${origin}/og.png`;
+  const ogImage = `${origin}/og-optical.png`;
 
   return {
     title: "Angelina Pyankova — 3D Artist",

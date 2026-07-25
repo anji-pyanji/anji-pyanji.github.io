@@ -3,7 +3,14 @@ import { WorkGrid } from "./components/WorkGrid";
 
 export default function Home() {
   return (
-    <main id="top">
+    <main className="portfolio-shell" id="top">
+      <div className="optical-atmosphere" aria-hidden="true">
+        <i className="light-leak light-leak--amber" />
+        <i className="light-leak light-leak--rose" />
+        <i className="light-leak light-leak--aqua" />
+        <i className="lens-dust" />
+      </div>
+
       <header className="site-header">
         <a className="wordmark" href="#top" aria-label="Angelina Pyankova, home">
           <span className="wordmark-mark">AP</span><span>Angelina Pyankova</span>
@@ -18,7 +25,7 @@ export default function Home() {
         <div className="hero-grid" aria-hidden="true" />
         <div className="hero-scene">
           <LazyArtifactScene />
-          <div className="scene-note scene-note--bottom"><span className="orbit-dot" aria-hidden="true" />Drag to rotate · Scroll to transform</div>
+          <div className="scene-note scene-note--bottom"><span className="orbit-dot" aria-hidden="true" />Drag to turn · Pull up to look above</div>
         </div>
 
         <div className="hero-copy">
@@ -57,8 +64,8 @@ export default function Home() {
 
       <section className="tools" aria-labelledby="tools-title">
         <div className="tools-heading section-shell">
-          <p className="eyebrow">Tools I use</p><h2 id="tools-title">Fusion 360, Cinema 4D, and Blender.</h2>
-          <p>I use them for product design, modelling, rendering, archviz, and real-time 3D.</p>
+          <p className="eyebrow">My toolkit</p><h2 id="tools-title">The right tool for the shape.</h2>
+          <p>Fusion for precision. Cinema 4D and Blender for modelling, materials, lighting, and final images.</p>
         </div>
         <div className="tool-list section-shell" aria-label="Software experience">
           <span>Fusion 360</span><span>Cinema 4D</span><span>Blender</span><span>RT3D</span>
@@ -68,7 +75,7 @@ export default function Home() {
       <footer className="contact" id="contact" aria-labelledby="contact-title">
         <div className="contact-top section-shell"><p className="eyebrow">Contact</p><span className="contact-status"><i /> Open for freelance work</span></div>
         <div className="contact-main section-shell">
-          <h2 id="contact-title">Want to work together?</h2>
+          <h2 id="contact-title">Have something in mind?</h2>
           <div><p>Send me a brief, a rough sketch, or just the idea. I’d be happy to hear about it.</p><a className="button button--light button--large" href="mailto:?subject=3D%20project%20inquiry%20for%20Angelina%20Pyankova">Email me <span aria-hidden="true">→</span></a></div>
         </div>
         <div className="footer-name" aria-hidden="true">Angelina</div>

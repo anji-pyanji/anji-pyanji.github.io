@@ -108,8 +108,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     host.dataset.interacted = "false";
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x030814);
-    scene.fog = new THREE.FogExp2(0x030814, 0.095);
+    scene.background = new THREE.Color(0x09080b);
+    scene.fog = new THREE.FogExp2(0x09080b, 0.095);
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
     camera.position.set(0, 0.24, 5.35);
@@ -146,7 +146,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
           float distanceFromCenter = length(centered);
           float innerGlow = smoothstep(0.62, 0.02, distanceFromCenter);
           float outerGlow = smoothstep(0.82, 0.18, distanceFromCenter);
-          vec3 color = mix(vec3(0.01, 0.07, 0.18), vec3(0.02, 0.38, 0.82), innerGlow);
+          vec3 color = mix(vec3(0.07, 0.02, 0.06), vec3(0.03, 0.30, 0.48), innerGlow);
           gl_FragColor = vec4(color, outerGlow * 0.54);
         }
       `,
@@ -165,10 +165,10 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     halo.renderOrder = -2;
     scene.add(halo);
 
-    const hemisphereLight = new THREE.HemisphereLight(0x8edaff, 0x02040c, 1.65);
+    const hemisphereLight = new THREE.HemisphereLight(0xc4e3e8, 0x170b13, 1.5);
     scene.add(hemisphereLight);
 
-    const keyLight = new THREE.DirectionalLight(0xd8f5ff, 3.5);
+    const keyLight = new THREE.DirectionalLight(0xffeee2, 3.35);
     keyLight.position.set(3.4, 4.8, 4.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -181,13 +181,13 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
-    const cyanLight = new THREE.PointLight(0x2ed8ff, 24, 9, 2);
+    const cyanLight = new THREE.PointLight(0x58c8d1, 18, 9, 2);
     cyanLight.position.set(-2.4, 0.5, 2.2);
     scene.add(cyanLight);
 
-    const blueLight = new THREE.PointLight(0x1b55ff, 20, 8, 2);
-    blueLight.position.set(2.1, -0.6, 1.4);
-    scene.add(blueLight);
+    const coralLight = new THREE.PointLight(0xed7d6d, 13, 8, 2);
+    coralLight.position.set(2.1, -0.6, 1.4);
+    scene.add(coralLight);
 
     const sculpture = new THREE.Group();
     sculpture.position.y = 0.08;
@@ -196,7 +196,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const portalMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 0.86,
       clearcoatRoughness: 0.2,
-      color: 0x12345b,
+      color: 0x393049,
       metalness: 0.72,
       roughness: 0.26,
     });
@@ -220,8 +220,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const mobiusMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 1,
       clearcoatRoughness: 0.1,
-      color: 0x197cf0,
-      emissive: 0x031b40,
+      color: 0x326fa8,
+      emissive: 0x10203b,
       emissiveIntensity: 0.2,
       metalness: 0.78,
       roughness: 0.16,
@@ -238,8 +238,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const coreMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 1,
       clearcoatRoughness: 0.05,
-      color: 0x68cfff,
-      emissive: 0x063b88,
+      color: 0x75b8c5,
+      emissive: 0x173c58,
       emissiveIntensity: 0.3,
       ior: 1.38,
       metalness: 0.1,
@@ -257,7 +257,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const coreWire = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.56, 2),
       new THREE.MeshBasicMaterial({
-        color: 0x80e6ff,
+        color: 0xd7c5e2,
         opacity: 0.15,
         transparent: true,
         wireframe: true,
@@ -267,8 +267,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     sculpture.add(coreWire);
 
     const orbitMaterial = new THREE.MeshStandardMaterial({
-      color: 0x6edfff,
-      emissive: 0x168dd1,
+      color: 0x8bcac8,
+      emissive: 0x287c83,
       emissiveIntensity: 1.6,
       metalness: 0.48,
       roughness: 0.22,
@@ -283,8 +283,8 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     sculpture.add(orbit);
 
     const nodeMaterial = new THREE.MeshStandardMaterial({
-      color: 0xc7f5ff,
-      emissive: 0x2bb8ff,
+      color: 0xffe2d2,
+      emissive: 0xe46f68,
       emissiveIntensity: 2.1,
       metalness: 0.4,
       roughness: 0.12,
@@ -305,7 +305,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
 
     const plinthMaterial = new THREE.MeshPhysicalMaterial({
       clearcoat: 0.45,
-      color: 0x07182c,
+      color: 0x17131d,
       metalness: 0.6,
       roughness: 0.32,
     });
@@ -329,7 +329,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(18, 18),
       new THREE.MeshStandardMaterial({
-        color: 0x030914,
+        color: 0x09080b,
         metalness: 0.15,
         roughness: 0.76,
       }),
@@ -339,7 +339,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(12, 24, 0x238bd1, 0x16527f);
+    const grid = new THREE.GridHelper(12, 24, 0x555764, 0x32313b);
     grid.position.y = -1.572;
     const gridMaterials = Array.isArray(grid.material)
       ? grid.material
@@ -370,7 +370,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const particles = new THREE.Points(
       particleGeometry,
       new THREE.PointsMaterial({
-        color: 0x69ccff,
+        color: 0xd6b1c6,
         depthWrite: false,
         opacity: 0.32,
         size: 0.018,
@@ -385,12 +385,12 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const hero = host.closest<HTMLElement>(".hero");
     const resetButton = host.querySelector<HTMLButtonElement>("[data-scene-reset]");
-    const portalStart = new THREE.Color(0x12345b);
-    const portalEnd = new THREE.Color(0x78d9ff);
-    const mobiusStart = new THREE.Color(0x197cf0);
-    const mobiusEnd = new THREE.Color(0x5ce1ff);
-    const coreStart = new THREE.Color(0x68cfff);
-    const coreEnd = new THREE.Color(0xd9f8ff);
+    const portalStart = new THREE.Color(0x393049);
+    const portalEnd = new THREE.Color(0x90c7d0);
+    const mobiusStart = new THREE.Color(0x326fa8);
+    const mobiusEnd = new THREE.Color(0x95d2cf);
+    const coreStart = new THREE.Color(0x75b8c5);
+    const coreEnd = new THREE.Color(0xffe3d2);
     const cameraLookAt = new THREE.Vector3();
     const backgroundProbeWorld = new THREE.Vector3(2, -1.572, -1);
     const backgroundProbeNdc = new THREE.Vector3();
@@ -455,7 +455,7 @@ export function ArtifactScene({ className }: ArtifactSceneProps) {
       coreMaterial.color.lerpColors(coreStart, coreEnd, progress);
       coreMaterial.transmission = THREE.MathUtils.lerp(0.38, 0.72, progress);
       coreMaterial.emissiveIntensity = THREE.MathUtils.lerp(0.3, 1, progress);
-      cyanLight.intensity = THREE.MathUtils.lerp(24, 34, progress);
+      cyanLight.intensity = THREE.MathUtils.lerp(18, 27, progress);
       renderer.toneMappingExposure = THREE.MathUtils.lerp(1.08, 1.15, progress);
 
       const stage = progress < 0.34 ? "FORM" : progress < 0.68 ? "STRUCTURE" : "ENERGY";
